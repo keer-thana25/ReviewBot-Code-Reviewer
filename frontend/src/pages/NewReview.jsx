@@ -85,6 +85,9 @@ export default function NewReview() {
         review = await createReview(code, title || undefined);
       }
       clearInterval(stepTimerRef.current);
+      if (!review?.id) {
+        throw new Error('Unexpected response from server: missing review ID.');
+      }
       navigate(`/review/${review.id}`);
     } catch (err) {
       clearInterval(stepTimerRef.current);
@@ -204,7 +207,7 @@ export default function NewReview() {
             <h2 className="text-lg font-semibold text-text">Reviewing your code…</h2>
             <p className="text-text-muted text-sm mt-1">This usually takes 10–30 seconds.</p>
           </div>
-          <ProgressSteps steps={STEPS} currentStep={currentStep} />
+          <ProgressSteps currentStep={currentStep} />
         </div>
       )}
     </div>

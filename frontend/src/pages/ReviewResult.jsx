@@ -8,6 +8,11 @@ import {
 import { getReview, deleteReview, retryAiReview } from '../api';
 import ScoreRing from '../components/ScoreRing';
 import FindingCard from '../components/FindingCard';
+import ProgressSteps from '../components/ProgressSteps';
+
+const IN_PROGRESS_STATUSES = new Set(['pending', 'validating', 'analyzing', 'ai_review', 'verifying']);
+const POLL_INTERVAL_MS = 2000;
+const POLL_TIMEOUT_MS = 120000;
 
 const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3 };
 
@@ -42,6 +47,7 @@ export default function ReviewResult() {
   const [error, setError] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
 
   const [severityFilter, setSeverityFilter] = useState('all');
   const [verifyFilter, setVerifyFilter] = useState('all');
@@ -55,8 +61,9 @@ export default function ReviewResult() {
   const load = useCallback(async () => {
     try {
       const data = await getReview(id);
-      setReview(data);
-      setFindings(data.findings || []);
+      setReview(data || null);
+      setFindings(Array.isArray(data?.findings) ? data.findings : []);
+      setError('');
     } catch (e) {
       setError(e.message || 'Could not load review.');
     } finally {
@@ -65,6 +72,31 @@ export default function ReviewResult() {
   }, [id]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Poll every 2s while review is still in progress, stopping after 2 minutes
+  useEffect(() => {
+    if (!review || !IN_PROGRESS_STATUSES.has(review.status) || timedOut) return;
+    const startedAt = Date.now();
+    const interval = setInterval(async () => {
+      if (Date.now() - startedAt >= POLL_TIMEOUT_MS) {
+        clearInterval(interval);
+        setTimedOut(true);
+        return;
+      }
+      try {
+        const data = await getReview(id);
+        setReview(data || null);
+        setFindings(Array.isArray(data?.findings) ? data.findings : []);
+        if (!data || !IN_PROGRESS_STATUSES.has(data.status)) {
+          clearInterval(interval);
+        }
+      } catch (e) {
+        clearInterval(interval);
+        setError(e.message || 'Could not refresh review status.');
+      }
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [id, review, timedOut]);
 
   // Apply decorations whenever findings change or editor mounts
   const applyDecorations = useCallback(() => {
@@ -172,6 +204,57 @@ export default function ReviewResult() {
     );
   }
 
+  const isInProgress = review && IN_PROGRESS_STATUSES.has(review.status);
+  if (isInProgress) {
+    return (
+      <div className="max-w-2xl mx-auto space-y-6">
+        <div className="flex items-center justify-between">
+          <Link to="/home" className="btn btn-ghost flex items-center gap-1.5 text-text-muted hover:text-text">
+            <ArrowLeft className="w-4 h-4" />
+            Dashboard
+          </Link>
+        </div>
+        {timedOut ? (
+          <div className="card p-8 text-center space-y-4">
+            <AlertTriangle className="w-10 h-10 text-amber-600 mx-auto" />
+            <h2 className="text-lg font-semibold text-text">Review is taking longer than expected</h2>
+            <p className="text-sm text-text-muted">
+              The review did not finish within 2 minutes. You can retry checking or re-run the AI review.
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                className="btn btn-secondary flex items-center gap-2"
+                onClick={() => { setTimedOut(false); load(); }}
+              >
+                <RefreshCw className="w-4 h-4" />
+                Check again
+              </button>
+              <button
+                className="btn btn-primary flex items-center gap-2"
+                onClick={handleRetry}
+                disabled={retrying}
+              >
+                {retrying ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                Retry AI review
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="card p-8 space-y-4">
+            <div className="flex items-center gap-3">
+              <Loader2 className="w-6 h-6 text-accent animate-spin flex-shrink-0" />
+              <div>
+                <h2 className="text-lg font-semibold text-text">{review?.title || 'Code Review'}</h2>
+                <p className="text-sm text-text-muted">Review in progress — checking every 2 seconds…</p>
+              </div>
+            </div>
+            <ProgressSteps currentStep={review.status === 'pending' ? 'validating' : review.status} />
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const isPartial = review?.status === 'partial';
   const isFailed = review?.status === 'failed';
 
@@ -239,7 +322,9 @@ export default function ReviewResult() {
 
       {/* Top summary bar */}
       <div className="card p-5 flex flex-col sm:flex-row items-start sm:items-center gap-5">
-        <ScoreRing score={review?.score ?? 0} size={80} hideLabel={isPartial} />
+        {review?.score != null && (
+          <ScoreRing score={review.score} size={80} hideLabel={isPartial} />
+        )}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3 flex-wrap mb-2">
             <h2 className="font-semibold text-text">Summary</h2>
