@@ -1,0 +1,72 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html { font-size: 16px; }
+
+  body {
+    @apply bg-bg text-text font-sans antialiased;
+    min-height: 100dvh;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #F3F4F2; }
+  ::-webkit-scrollbar-thumb { background: #C9CFC9; border-radius: 9999px; }
+
+  /* Monaco editor line highlights */
+  .finding-line-bg { background: rgba(15,118,110,0.06) !important; }
+  .finding-line-active { background: rgba(15,118,110,0.18) !important; }
+  .finding-line-highlight { background: rgba(15,118,110,0.08) !important; }
+  .finding-glyph { background: #0F766E; width: 3px !important; margin-left: 2px; border-radius: 2px; }
+}
+
+@layer components {
+  /* ── Buttons ── */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 font-semibold text-sm
+           transition-all duration-150 cursor-pointer select-none
+           focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1
+           disabled:opacity-50 disabled:cursor-not-allowed;
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+  }
+  .btn-primary   { @apply btn bg-accent text-white hover:bg-accent-hover active:bg-accent-dark; }
+  .btn-secondary { @apply btn bg-surface text-text border border-border hover:bg-bg hover:border-border-strong; }
+  .btn-ghost     { @apply btn text-text-muted hover:bg-bg hover:text-text; }
+  .btn-danger    { @apply btn bg-red-600 text-white hover:bg-red-700; }
+  .btn-sm { padding: 0.375rem 0.75rem; @apply text-xs; }
+  .btn-lg { padding: 0.75rem 1.5rem; @apply text-base; }
+
+  /* ── Form inputs ── */
+  .input {
+    @apply w-full bg-surface border border-border rounded-input px-3 py-2 text-sm text-text
+           placeholder:text-text-placeholder
+           transition-shadow duration-150
+           focus:outline-none focus:border-accent focus:shadow-focus;
+  }
+  .input-error { @apply border-red-400 focus:border-red-500 focus:shadow-none; }
+
+  /* ── Cards ── */
+  .card { @apply bg-surface border border-border rounded-card shadow-card; }
+  .card-hover { @apply card hover:shadow-card-hover transition-shadow duration-200 cursor-pointer; }
+
+  /* ── Badges ── */
+  .badge {
+    @apply inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full;
+  }
+  .badge-verified  { @apply badge bg-accent-light text-accent-dark border border-accent-border; }
+  .badge-ai        { @apply badge bg-violet-50 text-violet-700 border border-violet-200; }
+
+  /* Severity */
+  .sev-critical { @apply bg-red-50 border-red-200 text-red-700; }
+  .sev-high     { @apply bg-orange-50 border-orange-200 text-orange-700; }
+  .sev-medium   { @apply bg-amber-50 border-amber-200 text-amber-700; }
+  .sev-low      { @apply bg-blue-50 border-blue-200 text-blue-700; }
+  .dot-critical { @apply bg-red-500; }
+  .dot-high     { @apply bg-orange-500; }
+  .dot-medium   { @apply bg-amber-500; }
+  .dot-low      { @apply bg-blue-500; }
+}
